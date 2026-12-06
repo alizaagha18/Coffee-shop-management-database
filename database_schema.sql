@@ -1,11 +1,22 @@
--- schema.sql : all 10 tables with keys and constraints (PostgreSQL)
--- Entities:            location, employee, customer, menu_item,inventory, orders, report
--- Associative tables:  location_inventory, order_item, location_menu_item
--- Tables are created parent-first, so every foreign key points to a table that already exists. location.manager_id is added at the end
+-- schema.sql : all 8 tables with keys and constraints (PostgreSQL)
+-- Entities: location, employee, customer, menu_item, orders, report
+-- Associative tables:  order_item, location_inventory
+
+-- menu_item is the complete menu, shown on the website and in every shop.
+-- location_inventory is the daily stock sheet of each branch: at the
+-- start of the day the barista enters how many of each item are
+-- available, each order adds to sold_quantity when it is paid (Settled),
+-- and at the end of the day stale or wasted items go into wasted_quantity.
+-- report holds each branch's Daily and Monthly balance.
+
+-- Tables are created parent-first, so every foreign key points to a
+-- table that already exists. location.manager_id is added at the end
 -- with ALTER TABLE because location and employee reference each other.
-DROP TABLE IF EXISTS location_menu_item, order_item, location_inventory,
-                     report, orders, inventory, menu_item, customer,
-                     employee, location CASCADE;
+
+-- the DROP statements below delete all existing tables and data. Only re-run this file when you want a clean database.
+DROP TABLE IF EXISTS order_item,
+                     location_inventory, report, orders, menu_item,
+                     customer, employee, location CASCADE;
 
 
 -- 1. LOCATION : each branch or kiosk
@@ -27,12 +38,13 @@ CREATE TABLE employee (
     name               VARCHAR(100)   NOT NULL,
     cnic               CHAR(15)       NOT NULL UNIQUE
                        CHECK (cnic ~ '^[0-9]{5}-[0-9]{7}-[0-9]$'),   -- e.g. 42101-1234567-1
-    phone              VARCHAR(15)    NOT NULL,
+    phone              VARCHAR(11)    NOT NULL
+                       CHECK (phone ~ '^0[0-9]{10}$'),       -- 11 digits starting with 0, e.g. 03001234567
     address            VARCHAR(255),
     emergency_contact  VARCHAR(15),
     role               VARCHAR(10)    NOT NULL
                        CHECK (role IN ('Admin', 'Manager', 'Cashier', 'Barista')),
-    salary             NUMERIC(10,2)  NOT NULL CHECK (salary >= 0),
+    salary             NUMERIC(10,2)  NOT NULL CHECK (salary >= 0),  -- Admin: 0
     shift_start_time   TIME,
     shift_end_time     TIME,
     location_id        INT            NOT NULL REFERENCES location(location_id),
@@ -44,38 +56,39 @@ CREATE TABLE employee (
 );
 
 
+
 -- 3. CUSTOMER : delivery and pick-up customers, stored once
 CREATE TABLE customer (
     customer_id       SERIAL        PRIMARY KEY,
     customer_name     VARCHAR(100)  NOT NULL,
-    customer_phone    VARCHAR(15)   NOT NULL UNIQUE,   -- used to find a returning customer
+    customer_phone    VARCHAR(11)   NOT NULL UNIQUE      -- used to find a returning customer
+                      CHECK (customer_phone ~ '^0[0-9]{10}$'),  -- 11 digits starting with 0
     customer_email    VARCHAR(100)  UNIQUE
                       CHECK (customer_email LIKE '%_@_%._%'),
     delivery_address  VARCHAR(255)
 );
 
 
--- 4. MENU_ITEM : products sold at every branch, one standard price
+-- ---------------------------------------------------------------------
+-- 4. MENU_ITEM : the complete menu, same at every branch
+--    item_id is entered by hand and follows the menu's numbering:
+--    1xx Hot Coffees, 2xx Cold Coffees, 3xx Other Drinks, 4xx Desserts
+--    Drinks have two sizes: base_price = Small, large_price = Large.
+--    Desserts have one serving price: base_price, and large_price is NULL.
+-- ---------------------------------------------------------------------
 CREATE TABLE menu_item (
-    item_id      SERIAL        PRIMARY KEY,
+    item_id      INT           PRIMARY KEY CHECK (item_id BETWEEN 100 AND 999),
     item_name    VARCHAR(100)  NOT NULL UNIQUE,
-    category     VARCHAR(50)   NOT NULL,
+    category     VARCHAR(20)   NOT NULL
+                 CHECK (category IN ('Hot Coffees', 'Cold Coffees', 'Other Drinks', 'Desserts')),
     description  VARCHAR(255),
-    base_price   NUMERIC(8,2)  NOT NULL CHECK (base_price > 0)
+    base_price   NUMERIC(8,2)  NOT NULL CHECK (base_price > 0),     -- Small, or the serving price
+    large_price  NUMERIC(8,2)  CHECK (large_price > base_price),    -- Large; NULL = one size only
+    CHECK (category <> 'Desserts' OR large_price IS NULL)
 );
 
 
--- 5. INVENTORY : master list of raw materials and supplies
-CREATE TABLE inventory (
-    inventory_id     SERIAL        PRIMARY KEY,
-    product_name     VARCHAR(100)  NOT NULL UNIQUE,
-    shelf_life_days  INT           CHECK (shelf_life_days > 0),
-    date_added       DATE          NOT NULL DEFAULT CURRENT_DATE,
-    unit_price       NUMERIC(10,2) NOT NULL CHECK (unit_price >= 0)
-);
-
-
--- 6. ORDERS : customer orders with their payment details
+-- 5. ORDERS : customer orders with their payment details
 CREATE TABLE orders (
     order_id             SERIAL         PRIMARY KEY,
     location_id          INT            NOT NULL REFERENCES location(location_id),
@@ -114,60 +127,89 @@ CREATE TABLE orders (
 );
 
 
--- 7. REPORT : daily cash reconciliation per branch
+-- 6. REPORT : daily and monthly balance of each branch
+--    Daily row   : opening_balance = previous day's closing_cash
+--                  closing_cash    = opening_balance + total_sales
+--                  variance        = amount counted - closing_cash
+--    Monthly row : total_sales     = last 30 days (shown, not added again)
+--                  closing_cash    = opening_balance - salary_expense
+--                                    - inventory_expense
+--    total_sales, closing_cash, variance, closed_by and closed_at stay
+--    empty until the day (or month) is closed.
+--    Balances may go below zero: that means the branch made a loss.
 CREATE TABLE report (
-    report_id        SERIAL         PRIMARY KEY,
-    location_id      INT            NOT NULL REFERENCES location(location_id),
-    report_date      DATE           NOT NULL DEFAULT CURRENT_DATE,
-    opening_balance  NUMERIC(10,2)  NOT NULL CHECK (opening_balance >= 0),
-    closing_cash     NUMERIC(10,2)  CHECK (closing_cash >= 0),
-    variance         NUMERIC(10,2),
-    comments         VARCHAR(255),
-    opened_at        TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    closed_at        TIMESTAMP,
-    UNIQUE (location_id, report_date),                 -- one report per branch per day
-    CHECK (closed_at IS NULL OR closed_at >= opened_at)
-);
-
-
--- 8. LOCATION_INVENTORY : stock of each inventory item at each branch
---    (resolves Location M:N Inventory)
-CREATE TABLE location_inventory (
+    report_id          SERIAL         PRIMARY KEY,
     location_id        INT            NOT NULL REFERENCES location(location_id),
-    inventory_id       INT            NOT NULL REFERENCES inventory(inventory_id),
-    unit               VARCHAR(20)    NOT NULL,           -- litres, kg, pieces ...
-    quantity           NUMERIC(10,2)  NOT NULL DEFAULT 0 CHECK (quantity >= 0),
-    audit_quantity     NUMERIC(10,2)  CHECK (audit_quantity >= 0),
-    min_stock_level    NUMERIC(10,2)  NOT NULL DEFAULT 0 CHECK (min_stock_level >= 0),
-    variance_quantity  NUMERIC(10,2),                     -- set by trg_inventory_variance
-    loss_quantity      NUMERIC(10,2)  NOT NULL DEFAULT 0 CHECK (loss_quantity >= 0),
-    last_updated       TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (location_id, inventory_id)
+    closed_by          INT            REFERENCES employee(employee_id),
+    report_type        VARCHAR(10)    NOT NULL DEFAULT 'Daily'
+                       CHECK (report_type IN ('Daily', 'Monthly')),
+    report_date        DATE           NOT NULL DEFAULT CURRENT_DATE,
+    opening_balance    NUMERIC(12,2)  NOT NULL,
+    total_sales        NUMERIC(12,2)  CHECK (total_sales >= 0),
+    salary_expense     NUMERIC(12,2)  NOT NULL DEFAULT 0 CHECK (salary_expense >= 0),
+    inventory_expense  NUMERIC(12,2)  NOT NULL DEFAULT 0 CHECK (inventory_expense >= 0),
+    closing_cash       NUMERIC(12,2),
+    variance           NUMERIC(12,2),
+    comments           VARCHAR(255),
+    opened_at          TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    closed_at          TIMESTAMP,
+    -- one Daily and at most one Monthly report per branch per date
+    UNIQUE (location_id, report_date, report_type),
+    CHECK (closed_at IS NULL OR closed_at >= opened_at),
+    -- a closed report must say who closed it and its results
+    CONSTRAINT chk_closed_complete CHECK (closed_at IS NULL
+        OR (closed_by IS NOT NULL AND total_sales IS NOT NULL AND closing_cash IS NOT NULL)),
+    -- expenses are only subtracted at the monthly close
+    CONSTRAINT chk_daily_no_expenses CHECK (report_type = 'Monthly'
+        OR (salary_expense = 0 AND inventory_expense = 0))
 );
 
 
--- 9. ORDER_ITEM : menu items inside each order
+-- 7. ORDER_ITEM : menu items inside each order
 --    (resolves Orders M:N Menu_Item)
+--    The same drink can appear twice in one order in different sizes,
+--    so size is part of the key. Desserts use size 'Regular'.
 CREATE TABLE order_item (
     order_id  INT           NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
     item_id   INT           NOT NULL REFERENCES menu_item(item_id),
+    size      VARCHAR(10)   NOT NULL DEFAULT 'Regular'
+              CHECK (size IN ('Small', 'Large', 'Regular')),
     quantity  INT           NOT NULL CHECK (quantity > 0),
-    price     NUMERIC(8,2)  NOT NULL CHECK (price >= 0),   -- price charged in this order
-    PRIMARY KEY (order_id, item_id)
+    price     NUMERIC(8,2)  NOT NULL CHECK (price >= 0),   -- unit price charged for this size
+    PRIMARY KEY (order_id, item_id, size)
 );
 
 
--- 10. LOCATION_MENU_ITEM : whether a menu item is available at a branch
---     (resolves Location M:N Menu_Item)
-CREATE TABLE location_menu_item (
-    location_id   INT      NOT NULL REFERENCES location(location_id),
-    item_id       INT      NOT NULL REFERENCES menu_item(item_id),
-    is_available  BOOLEAN  NOT NULL DEFAULT TRUE,
-    PRIMARY KEY (location_id, item_id)
+-- 8. LOCATION_INVENTORY : daily stock sheet of each branch
+--    (resolves Location M:N Menu_Item)
+--    One row per branch, per menu item, per day:
+--      start of day  -> yesterday's leftover carries over (start_day),
+--                       then the barista adds new stock and availability
+--      during day    -> each Settled (paid) order adds to sold_quantity
+--      end of day    -> stale / wasted items go into wasted_quantity
+--    Left now = opening_quantity - sold_quantity - wasted_quantity.
+--    It is calculated, not stored, so it can never disagree with the
+--    three counts. Stock is counted per item, not per size.
+--    A branch does not offer an item on a day it has no row for it.
+-- ---------------------------------------------------------------------
+CREATE TABLE location_inventory (
+    location_id       INT        NOT NULL REFERENCES location(location_id),
+    item_id           INT        NOT NULL REFERENCES menu_item(item_id),
+    stock_date        DATE       NOT NULL DEFAULT CURRENT_DATE,
+    opening_quantity  INT        NOT NULL DEFAULT 0 CHECK (opening_quantity >= 0),
+    sold_quantity     INT        NOT NULL DEFAULT 0 CHECK (sold_quantity    >= 0),
+    wasted_quantity   INT        NOT NULL DEFAULT 0 CHECK (wasted_quantity  >= 0),
+    is_available      BOOLEAN    NOT NULL DEFAULT TRUE,
+    last_updated      TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (location_id, item_id, stock_date),
+    -- cannot sell or waste more than was there at the start of the day
+    CONSTRAINT chk_enough_stock CHECK (sold_quantity + wasted_quantity <= opening_quantity)
 );
 
 
+-- ---------------------------------------------------------------------
 -- Circular reference: each branch's manager is an employee
+-- ---------------------------------------------------------------------
 ALTER TABLE location
     ADD CONSTRAINT fk_location_manager
     FOREIGN KEY (manager_id) REFERENCES employee(employee_id);
