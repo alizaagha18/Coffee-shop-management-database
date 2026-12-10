@@ -25,6 +25,13 @@ TRUNCATE order_item, location_inventory, report, orders, menu_item,
 
 SELECT setseed(0.2026); --makes random orders come same each time its executed
 
+-- The order triggers (Member 2's total and lock triggers, Member 3's stock
+-- trigger, Member 1's refund trigger) are for the app. This script writes
+-- finished, already-paid history directly, so they are switched off while
+-- it loads and switched back on at the end.
+ALTER TABLE order_item DISABLE TRIGGER USER;
+ALTER TABLE orders     DISABLE TRIGGER USER;
+
 
 -- LOCATION (3 branches). Managers are set after employees exist.
 INSERT INTO location (name, address, branch_no, is_active, start_date) VALUES
@@ -392,6 +399,18 @@ FROM   low_today lt
 WHERE  t.location_id = lt.location_id AND t.item_id = lt.item_id
 AND    t.stock_date  = CURRENT_DATE;
 
+-- Step 5: today's Running orders are not paid yet, so their items are not
+--         in sold_quantity. Make sure there is enough stock left to pay for
+--         them (raise today's opening by what they hold, where needed).
+UPDATE location_inventory t
+SET    opening_quantity = t.opening_quantity + GREATEST(h.held - (t.opening_quantity - t.sold_quantity - t.wasted_quantity) + 1, 0)
+FROM  (SELECT o.location_id, oi.item_id, SUM(oi.quantity) AS held
+       FROM   orders o JOIN order_item oi ON oi.order_id = o.order_id
+       WHERE  o.order_status = 'Running'
+       GROUP BY o.location_id, oi.item_id) h
+WHERE  t.location_id = h.location_id AND t.item_id = h.item_id
+AND    t.stock_date  = CURRENT_DATE;
+
 
 -- =====================================================================
 -- REPORT: one Daily row per branch per day
@@ -455,3 +474,7 @@ WHERE  r.report_type = 'Daily' AND r.report_date = CURRENT_DATE - 1;
 
 -- Clean up the helper lists
 DROP TABLE takers, sells, sold_out_today, low_today, gen_order, gen_line, gen_stock;
+
+-- Switch the order triggers back on for the app
+ALTER TABLE order_item ENABLE TRIGGER USER;
+ALTER TABLE orders     ENABLE TRIGGER USER;

@@ -5,13 +5,13 @@
 -- Column names this file assumes (check against schema.sql, see README note):
 --   employee:           employee_id, cnic, role, status ('Active'), location_id
 --   customer:           customer_id, customer_name, customer_phone,
---                       customer_email, customer_address
+--                       customer_email, delivery_address
 --   menu_item:          item_id, category, base_price, large_price
 --   orders:             order_id, location_id, employee_id, customer_id,
 --                       table_number, order_type, order_status, order_date,
 --                       payment_method, payment_status, discount_amount,
 --                       tax_percentage, total_amount, amount_paid,
---                       refund_amount, is_refund, cancel_reason
+--                       refund_amount, is_refund, cancellation_reason
 --   order_item:         order_id, item_id, size, quantity, price
 --   location_inventory: location_id, item_id, stock_date, opening_quantity,
 --                       sold_quantity, wasted_quantity, is_available
@@ -151,23 +151,23 @@ BEGIN
             RAISE EXCEPTION 'Customer phone must be 11 digits starting with 0';
         END IF;
 
-        SELECT customer_id, customer_address INTO v_customer_id, v_address
+        SELECT customer_id, delivery_address INTO v_customer_id, v_address
           FROM customer WHERE customer_phone = p_customer_phone;
 
         IF NOT FOUND THEN
             IF COALESCE(TRIM(p_customer_name), '') = '' THEN
                 RAISE EXCEPTION 'New customer: a name is required';
             END IF;
-            INSERT INTO customer (customer_name, customer_phone, customer_email, customer_address)
+            INSERT INTO customer (customer_name, customer_phone, customer_email, delivery_address)
             VALUES (TRIM(p_customer_name), p_customer_phone,
                     NULLIF(TRIM(p_customer_email), ''),
                     NULLIF(TRIM(p_customer_address), ''))
-            RETURNING customer_id, customer_address INTO v_customer_id, v_address;
+            RETURNING customer_id, delivery_address INTO v_customer_id, v_address;
         ELSIF COALESCE(TRIM(p_customer_address), '') <> '' THEN
             -- known customer, new address given: update it
-            UPDATE customer SET customer_address = TRIM(p_customer_address)
+            UPDATE customer SET delivery_address = TRIM(p_customer_address)
              WHERE customer_id = v_customer_id
-            RETURNING customer_address INTO v_address;
+            RETURNING delivery_address INTO v_address;
         END IF;
 
         IF p_order_type = 'Delivery' AND COALESCE(TRIM(v_address), '') = '' THEN
@@ -440,7 +440,7 @@ BEGIN
             p_order_id, v_status;
     END IF;
     UPDATE orders
-       SET order_status = 'Cancelled', cancel_reason = TRIM(p_reason)
+       SET order_status = 'Cancelled', cancellation_reason = TRIM(p_reason)
      WHERE order_id = p_order_id;
 END;
 $$;

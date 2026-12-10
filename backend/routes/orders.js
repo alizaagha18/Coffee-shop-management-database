@@ -38,7 +38,8 @@ router.get('/menu/available', async (req, res) => {
 router.get('/customers/lookup', async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT customer_id, customer_name, customer_phone, customer_email, customer_address
+      `SELECT customer_id, customer_name, customer_phone, customer_email,
+              delivery_address AS customer_address
          FROM customer WHERE customer_phone = $1`,
       [req.query.phone]
     );
