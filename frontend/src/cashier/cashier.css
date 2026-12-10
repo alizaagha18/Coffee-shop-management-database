@@ -1,0 +1,28 @@
+.cashier { display: flex; min-height: 100vh; font-family: system-ui, sans-serif; color: #2b2118; }
+.cashier nav { width: 190px; background: #3b2a1e; color: #f5ebe0; padding: 20px 14px; display: flex; flex-direction: column; gap: 8px; }
+.cashier nav h3 { margin: 0 0 4px; font-size: 18px; }
+.cashier nav small { opacity: .75; margin-bottom: 14px; display: block; }
+.cashier nav button { background: transparent; color: inherit; border: 1px solid #6b5443; border-radius: 6px; padding: 9px; text-align: left; cursor: pointer; }
+.cashier nav button.active { background: #b7794a; border-color: #b7794a; }
+.cashier nav .spacer { flex: 1; }
+.cashier main { flex: 1; padding: 24px 32px; background: #faf6f1; text-align: left; }
+.cashier h2 { margin-top: 0; }
+.cashier table { width: 100%; border-collapse: collapse; background: #fff; }
+.cashier th, .cashier td { padding: 9px 10px; border-bottom: 1px solid #eadfd3; text-align: left; }
+.cashier th { background: #f1e7dc; font-size: 13px; }
+.cashier button.primary { background: #b7794a; color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; cursor: pointer; }
+.cashier button.danger { background: #b3402f; color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; cursor: pointer; }
+.cashier button.small { padding: 5px 10px; font-size: 13px; }
+.cashier button:disabled { opacity: .5; cursor: not-allowed; }
+.cashier input, .cashier select, .cashier textarea { padding: 8px; border: 1px solid #cdbfb0; border-radius: 6px; font: inherit; }
+.cashier .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.cashier .card { background: #fff; border: 1px solid #eadfd3; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.cashier .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; }
+.cashier .error { background: #fde8e4; color: #8a2a1a; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
+.cashier .ok { background: #e6f4e4; color: #1f5a1b; padding: 14px; border-radius: 6px; }
+.cashier .muted { color: #7d6b5b; font-size: 13px; }
+.cashier .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; background: #f1e7dc; font-size: 12px; }
+.cashier .late { color: #b3402f; font-weight: 600; }
+.cashier .methods button { flex: 1; padding: 14px; border: 2px solid #cdbfb0; background: #fff; border-radius: 8px; cursor: pointer; }
+.cashier .methods button.chosen { border-color: #b7794a; background: #f9ede2; }
+.cashier .big { font-size: 24px; font-weight: 700; }
