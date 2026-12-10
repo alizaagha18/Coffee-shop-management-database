@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import Login from './Login';
 import CashierApp from './cashier/CashierApp';
+import Member3Dashboard from './member3/Member3Screens';
 
-// Role decides the home screen (see the app flow diagram).
-// Manager, Barista and Admin dashboards are Member 3's screens.
 export default function App() {
   const [user, setUser] = useState(null);
 
@@ -11,13 +10,12 @@ export default function App() {
   if (user.role === 'Cashier') return <CashierApp user={user} onLogout={() => setUser(null)} />;
 
   return (
-    <div style={{ padding: 24 }}>
-      <p>
+    <div>
+      <p style={{ padding: '8px 16px', margin: 0 }}>
         Logged in as employee {user.employee_id} ({user.role}), branch {user.location_id}{' '}
         <button onClick={() => setUser(null)}>Log out</button>
       </p>
-      <h2>{user.role === 'Admin' ? 'Admin dashboard' : 'Manager dashboard'}</h2>
-      <p>Screens for this role are built by Member 3.</p>
+      <Member3Dashboard user={user} />
     </div>
   );
 }
