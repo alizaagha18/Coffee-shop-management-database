@@ -141,8 +141,8 @@ router.put('/employees/:id', wrap(async (req) => {
   const b = req.body;
   await need(b.employeeId, ['Manager', 'Admin']);
   await pool.query(
-    `UPDATE employee SET shift_start_time=$2, shift_end_time=$3, status=$4,
-            end_date = CASE WHEN $4='Inactive' THEN CURRENT_DATE ELSE NULL END
+    `UPDATE employee SET shift_start_time=$2, shift_end_time=$3, status=$4::varchar,
+       end_date = CASE WHEN $4::varchar='Inactive' THEN CURRENT_DATE ELSE NULL END
      WHERE employee_id=$1`,
     [req.params.id, b.shift_start_time, b.shift_end_time, b.status]);
   return { ok: true };
