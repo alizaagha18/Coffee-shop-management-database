@@ -24,15 +24,8 @@ app.get('/menu', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-<<<<<<< HEAD
-app.use('/api', require('./routes/member3'));
-
-app.listen(process.env.PORT || 5000, () => {
-  console.log('API running on port 5000');
-});
-=======
 app.use(require('./routes/auth'));
 app.use(require('./routes/orders'));
+app.use('/api', require('./routes/member3'));
 
 app.listen(process.env.PORT || 5000, () => console.log('API running'));
->>>>>>> origin/main
