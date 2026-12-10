@@ -26,7 +26,7 @@ React talks to the Express backend through REST API calls. Express runs SQL agai
 ```
 .
 ├── database/
-│   ├── schema.sql              # all 8 tables, keys and constraints
+│   ├── database_schema.sql             # all 8 tables, keys and constraints
 │   ├── sample_data.sql         # 30 days of test data
 │   ├── member1_reports.sql     # day and month: start_day, open_day, close_day, close_month, ...
 │   ├── member2_orders.sql      # orders: place_order, add_order_item, settle_order, cancel_order, ...
@@ -74,11 +74,13 @@ The ERD and relational schema are final; see `docs/`. Changes since Milestone 1,
 
 In the Supabase dashboard, open **SQL Editor** and run the files in this order:
 
-1. `database/schema.sql` – creates the 8 empty tables. **It deletes all existing tables and data first.**
+1. `database/database_schema.sql` – creates the 8 empty tables. **It deletes all existing tables and data first.**
 2. `database/sample_data.sql` – fills them with test data. Also resets all data when re-run.
 3. `database/member1_reports.sql`
 4. `database/member2_orders.sql`
 5. `database/member3_stock.sql`
+
+Optional: run `database/test_cases.sql` to test edge cases and refund procedures.
 
 ### About the sample data
 
