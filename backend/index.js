@@ -33,6 +33,8 @@ app.get('/menu', async (req, res) => {
   }
 });
 
+app.use('/api', require('./routes/member3'));
+
 app.listen(process.env.PORT || 5000, () => {
   console.log('API running on port 5000');
 });
